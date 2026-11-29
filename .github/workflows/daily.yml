@@ -1,0 +1,91 @@
+name: 大A轻轻松松 · 同花顺舆情日更
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: da-qingqingsongsong-daily
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: 查找最近保存的采样历史
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for name in da-qingqingsongsong-history guanchao-history; do
+            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=100" --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+            if [ -n "$run_id" ]; then
+              echo "run=$run_id" >> "$GITHUB_OUTPUT"
+              echo "name=$name" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+      - uses: actions/download-artifact@v4
+        if: steps.history.outputs.run != ''
+        with:
+          name: ${{ steps.history.outputs.name }}
+          path: data
+          run-id: ${{ steps.history.outputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 初始化公开样本
+        if: steps.history.outputs.run == ''
+        run: cp data/initial-history.json data/history.json
+      - run: python -m unittest -v
+      - name: 生成已保存样本的看板
+        if: github.event_name == 'push'
+        run: python research.py --render
+      - name: 拉取最新数据并生成看板
+        if: github.event_name != 'push'
+        run: python research.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: da-qingqingsongsong-history
+          path: data/history.json
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: da-qingqingsongsong-dashboard
+          path: index.html
+          retention-days: 30
+      - name: 检查采集完整性
+        run: |
+          python - <<'PY'
+          import json
+          s = json.load(open('data/history.json'))
+          if s.get('rankStatus') != '成功' or any(s['status'][c]['feed'] != '成功' for c in s['active']):
+              raise SystemExit('有数据源失败，本轮可用数据及状态已保存')
+          PY
+      - name: 准备 Pages 站点
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          python -c "import json; print(json.load(open('data/history.json'))['updated'])" > _site/updated.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: report
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 发布看板到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
