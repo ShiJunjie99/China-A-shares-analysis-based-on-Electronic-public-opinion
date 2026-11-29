@@ -15,6 +15,9 @@ jobs:
   report:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      index_sha: ${{ steps.site.outputs.index_sha }}
+      updated: ${{ steps.site.outputs.updated }}
     steps:
       - uses: actions/checkout@v4
       - name: 查找最近保存的采样历史
@@ -69,10 +72,13 @@ jobs:
               raise SystemExit('有数据源失败，本轮可用数据及状态已保存')
           PY
       - name: 准备 Pages 站点
+        id: site
         run: |
           mkdir -p _site
           cp index.html _site/
           python -c "import json; print(json.load(open('data/history.json'))['updated'])" > _site/updated.txt
+          echo "index_sha=$(sha256sum _site/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "updated=$(cat _site/updated.txt)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -89,3 +95,23 @@ jobs:
       - name: 发布看板到 GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: 核对公网看板与采样时间
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          INDEX_SHA: ${{ needs.report.outputs.index_sha }}
+          UPDATED: ${{ needs.report.outputs.updated }}
+        run: |
+          base=${SITE_URL%/}
+          for attempt in {1..8}; do
+            version="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt"
+            if curl -fsSL --max-time 30 "$base/?v=$version" -o page.html &&
+               sha256sum --status --check <<< "$INDEX_SHA  page.html" &&
+               online=$(curl -fsSL --max-time 20 "$base/updated.txt?v=$version") &&
+               [[ "$online" == "$UPDATED" ]]; then
+              echo "[公网看板]($base/) 与发布文件一致，采样时间 $online。" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if (( attempt < 8 )); then sleep 10; fi
+          done
+          echo '公网首页或更新时间尚未匹配本次发布。' >&2
+          exit 1
