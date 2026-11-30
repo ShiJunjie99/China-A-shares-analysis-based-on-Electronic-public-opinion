@@ -12,7 +12,7 @@ def author_key(uid):
     return hashlib.sha256(str(uid).encode()).hexdigest() if uid and str(uid)!="0" else ""
 
 
-def comments(post_id, post, code, get, plain, now, label):
+def comments(post_id, post, code, get, plain, now, label, max_pages=2):
     found={}
     cid=urllib.parse.parse_qs(urllib.parse.urlsplit(post["url"]).query).get("contentId",[""])[0]
     if not cid:
@@ -44,15 +44,21 @@ def comments(post_id, post, code, get, plain, now, label):
         obj=get(BASE+path,dict(params,**query))
         if obj.get("status_code")!=0 or not isinstance(obj.get("data",{}).get("comments"),list):
             raise ValueError("评论端点返回异常")
-        return obj["data"]["comments"]
+        return obj["data"]
     cursor="0"
     expanded=0
-    for p in (1,2):
+    seen_roots=set()
+    for p in range(1,max_pages+1):
         try:
-            rows=page("list",dict(page=p,query_type=1,cid=cursor))
+            result=page("list",dict(page=p,query_type=1,cid=cursor))
+            rows=result["comments"]
         except (OSError,ValueError,TypeError):
             errors+=1
             break
+        new_ids={str(row.get("id")) for row in rows} - seen_roots
+        if not new_ids:
+            break
+        seen_roots.update(new_ids)
         for row in rows:
             save(row)
             root=str(row.get("id"))
@@ -63,11 +69,13 @@ def comments(post_id, post, code, get, plain, now, label):
                 expanded+=1
                 try:
                     replies=page("child_list",dict(page=1,cid=0,root_id=root))
-                    for reply in replies:
+                    for reply in replies["comments"]:
                         save(reply,root)
                 except (OSError,ValueError,TypeError):
                     errors+=1
-        if len(rows)<params["limit"] or str(rows[-1]["id"])==cursor:
+        total=result.get("comment_count")
+        exhausted=len(seen_roots)>=int(total) if str(total).isdigit() else len(rows)<min(20,params["limit"])
+        if exhausted or str(rows[-1]["id"])==cursor:
             break
         cursor=str(rows[-1]["id"])
         time.sleep(.15)

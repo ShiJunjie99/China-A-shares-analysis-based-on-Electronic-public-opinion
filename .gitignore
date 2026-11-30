@@ -1,3 +1,4 @@
 __pycache__/
 data/.lock
 data/history.json
+data/.backfill-cache/

@@ -94,6 +94,7 @@ def refresh(state, observed):
                 store=changes if field=="change" else volumes
                 store[symbol[2:]]=(start+count-keep,struct.unpack("<"+"f"*keep,raw[-4*keep:])) if keep else (0,())
     j=dates.index(day)
+    state["marketSessions"]=dates[max(0,j-399):j+1]
     def at(series,c,i):
         if c in series:
             start,arr=series[c]

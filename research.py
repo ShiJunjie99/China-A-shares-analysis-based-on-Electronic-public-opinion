@@ -61,48 +61,66 @@ def label(text, ambiguous):
     return score, topic
 
 
-def collect(code, stamp, pages):
-    params = {"code":code, "marketId":"17" if code.startswith("6") else "151" if code[0] in "489" else "33", "page":1, "pageSize":15}
+def feed_params(code):
+    market = "17" if code.startswith("6") else "151" if code[0] in "489" else "33"
+    return dict(code=code, marketId=market, page=1, pageSize=15)
+
+
+def read_feed(params):
+    payload = get(FEED, params)
+    if payload.get("status_code") != 0 or not isinstance(payload.get("data", {}).get("feed"), list):
+        raise ValueError("讨论列表返回异常")
+    return payload["data"]
+
+
+def next_cursor(data):
+    if not data.get("has_more") or data.get("last_score") is None:
+        return None
+    return {k:data[src] for k,src in (("lastScore","last_score"),("lastPublishTime","last_publish_time"),
+                                      ("startPage","start_page")) if data.get(src) is not None}
+
+
+def parse_feed(feed, code, stamp, observed):
     found = {}
+    for item in feed:
+        info = item.get("info") or {}
+        if str(info.get("community_biz_type")) != "1" or not info.get("id"):
+            continue
+        abstract = (item.get("abstract") or {}).get("content") or ""
+        text = " ".join(filter(None, [plain(item.get("title")), plain(abstract)]))
+        if not text or not info.get("ctime"):
+            continue
+        tags = set(re.findall(r'data-code=["\'](\d{6})', abstract))
+        ambiguous = bool(tags - {code}) or any(name in text for c,(name,_) in STOCKS.items() if c != code)
+        score, topics = label(text, ambiguous)
+        epoch = float(info["ctime"])
+        published = dt.datetime.fromtimestamp(epoch / 1000 if epoch > 1e11 else epoch, TZ)
+        if published > stamp:
+            continue
+        url = info.get("jump_url") or ""
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme != "https" or not (parsed.hostname or "").endswith(".10jqka.com.cn"):
+            url = ""
+        author_id = (item.get("author") or {}).get("id")
+        found[str(info["id"])] = dict(published=published.isoformat(timespec="seconds"),
+            seen=observed.isoformat(timespec="seconds"), text=text[:380], url=url, score=score,
+            topics=topics, ambiguous=ambiguous,stockName=next((plain(n) for c,n in re.findall(r'data-code="(\d{6})"[^>]*?data-name="([^"]+)"',abstract) if c==code),""),kind="主题帖",commentCount=int((item.get("stat") or {}).get("comment_num") or 0),
+            author=hashlib.sha256(str(author_id).encode()).hexdigest() if author_id else "")
+    return found
+
+
+def collect(code, stamp, pages):
+    base = feed_params(code)
+    cursor = {}
     cursors = set()
+    found = {}
     for _ in range(pages):
-        payload = get(FEED, params)
-        if payload.get("status_code") != 0 or not isinstance(payload.get("data", {}).get("feed"), list):
-            raise ValueError("热帖接口返回异常")
-        observed = clock()
-        data = payload["data"]
-        for item in data["feed"]:
-            info = item.get("info") or {}
-            if str(info.get("community_biz_type")) != "1" or not info.get("id"):
-                continue
-            abstract = (item.get("abstract") or {}).get("content") or ""
-            text = " ".join(filter(None, [plain(item.get("title")), plain(abstract)]))
-            if not text or not info.get("ctime"):
-                continue
-            tags = set(re.findall(r'data-code=["\'](\d{6})', abstract))
-            ambiguous = bool(tags - {code}) or any(name in text for c,(name,_) in STOCKS.items() if c != code)
-            score, topics = label(text, ambiguous)
-            epoch = float(info["ctime"])
-            published = dt.datetime.fromtimestamp(epoch / 1000 if epoch > 1e11 else epoch, TZ)
-            if published > stamp:
-                continue
-            url = info.get("jump_url") or ""
-            parsed = urllib.parse.urlsplit(url)
-            if parsed.scheme != "https" or not (parsed.hostname or "").endswith(".10jqka.com.cn"):
-                url = ""
-            author_id = (item.get("author") or {}).get("id")
-            found[str(info["id"])] = dict(published=published.isoformat(timespec="seconds"),
-                seen=observed.isoformat(timespec="seconds"), text=text[:380], url=url, score=score,
-                topics=topics, ambiguous=ambiguous,stockName=next((plain(n) for c,n in re.findall(r'data-code="(\d{6})"[^>]*?data-name="([^"]+)"',abstract) if c==code),""),kind="主题帖",commentCount=int((item.get("stat") or {}).get("comment_num") or 0),
-                author=hashlib.sha256(str(author_id).encode()).hexdigest() if author_id else "")
-        cursor = data.get("last_score")
-        if not data.get("has_more") or cursor is None or cursor in cursors:
+        data = read_feed({**base, **cursor})
+        found.update(parse_feed(data["feed"], code, stamp, clock()))
+        cursor = next_cursor(data)
+        if not cursor or tuple(cursor.items()) in cursors:
             break
-        cursors.add(cursor)
-        params["lastScore"] = cursor
-        for key, remote in [("lastPublishTime","last_publish_time"),("startPage","start_page")]:
-            if data.get(remote) is not None:
-                params[key] = data[remote]
+        cursors.add(tuple(cursor.items()))
         time.sleep(.3)
     return found
 
@@ -148,14 +166,19 @@ def correlation(pairs):
     return round(statistics.correlation(rank(x),rank(y)),3)
 
 
-def associations(rows, prices, field, horizon, asof, signal_kind, successful_days, benchmark=None):
+def associations(rows, prices, field, horizon, asof, signal_kind, successful_days, benchmark=None, closed=None):
     days = sorted(d for d in prices if d <= asof)
     grouped = collections.defaultdict(list)
     if not days:
         return {"forward":[0,None], "prior":[0,None], "relative":[0,None], "pairs":[]}
     last = dt.date.fromisoformat(days[-1])
-    # Friday remains the latest completed mainland session through the weekend.
-    last_known = last + dt.timedelta(days=2 if last.weekday()==4 else 0)
+    last_known = last
+    while last_known.isoformat() < asof:
+        tomorrow = last_known + dt.timedelta(days=1)
+        is_closed = tomorrow.isoformat() in closed if closed is not None else tomorrow.weekday() >= 5
+        if not is_closed:
+            break
+        last_known = tomorrow
     for r in rows:
         day = r[field][:10]
         # Daily aggregate is formed after close. Weekends join the next trading session once known.
@@ -229,11 +252,13 @@ def render(state):
     for c,n in WATCH.items():
         catalog.setdefault(c,[n,"未归类"])
     end=dt.date.fromisoformat(state["updated"][:10])
+    from trading_calendar import closures
+    closed = closures(state,end-dt.timedelta(days=135),end)
     records=normalized_records(state,catalog)
     import emotion
     emotion.annotate(records,catalog,INDUSTRY)
     groups,members=profiles(records,catalog,state.get("prices",{}),state["updated"])
-    public=dict(updated=state["updated"],emotionDays={},stocks=catalog,status=state["status"],views={},items={},
+    public=dict(updated=state["updated"],closedDays=sorted(closed),backfill=state.get("backfill",{}),emotionDays={},stocks=catalog,status=state["status"],views={},items={},
         groups=groups,watch=list(WATCH),active=active,rankDate=state.get("rankDate"),poolBook=state.get("poolBook",{}),
         rankStatus=state.get("rankStatus","待更新"),members={a[:16]:g for a,g in members.items()})
     rank_day=state.get("rankDate","")
@@ -284,7 +309,7 @@ def render(state):
                 associations_by_time[field]["emotion"] = {
                     str(h):emotion.market_pairs(mood[field],bars,bench,start,str(end),h,correlation) for h in (1,5)}
                 for kind in ["stance","authors","attention"]:
-                    associations_by_time[field][kind]={str(h):associations(source,bars,field,h,str(end),kind,ok,bench)
+                    associations_by_time[field][kind]={str(h):associations(source,bars,field,h,str(end),kind,ok,bench,closed)
                                                        for h in [1,5]}
             topics = {t:sum(t in p["topics"] for p in rows) for t in TOPICS}
             recent=sorted((k for k,r in records[code].items() if start<=r["published"][:10]<=str(end)),
@@ -305,12 +330,20 @@ def render(state):
     atomic(ROOT/"index.html",(ROOT/"dashboard.html.in").read_text().replace("/*__DATA__*/",payload))
 
 
+def load_history():
+    from backfill import BUNDLE, apply_bundle
+    source = STATE if STATE.exists() else PUBLIC_SEED
+    state = json.loads(source.read_text()) if source.exists() else {"posts":{}, "prices":{}, "status":{}}
+    if BUNDLE.exists():
+        apply_bundle(state,BUNDLE)
+    return state
+
+
 def update(pages):
     DATA.mkdir(exist_ok=True)
     with (DATA/".lock").open("w") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        source = STATE if STATE.exists() else PUBLIC_SEED
-        state=json.loads(source.read_text()) if source.exists() else {"posts":{}, "prices":{}, "status":{}}
+        state=load_history()
         stamp=clock()
         from concurrent.futures import ThreadPoolExecutor, as_completed
         from pools import refresh, WATCH, INDUSTRY
@@ -357,6 +390,7 @@ def update(pages):
                     print(c,"采集",e,flush=True)
                 print(c,status["feed"],status["new"],flush=True)
         state["updated"]=clock().isoformat(timespec="seconds")
+        state["lastDailyUpdate"]=state["updated"]
         from cohorts import frozen_turns
         state.setdefault("turnLog",{})[state["updated"][:10]]=frozen_turns(
             normalized_records(state,catalog),catalog,state["prices"],state["updated"])
@@ -371,7 +405,6 @@ if __name__=="__main__":
     parser.add_argument("--render",action="store_true")
     args=parser.parse_args()
     if args.render:
-        source = STATE if STATE.exists() else PUBLIC_SEED
-        render(json.loads(source.read_text()))
+        render(load_history())
     else:
         update(args.pages)

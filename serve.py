@@ -15,7 +15,8 @@ def daily(stop):
         try:
             now = clock()
             state = json.loads(STATE.read_text()) if STATE.exists() else {}
-            last = dt.datetime.fromisoformat(state["updated"]) if state.get("updated") else None
+            last_stamp = state.get("lastDailyUpdate") or state.get("updated")
+            last = dt.datetime.fromisoformat(last_stamp) if last_stamp else None
             due = now.replace(hour=18, minute=0, second=0, microsecond=0)
             if now < due:
                 due -= dt.timedelta(days=1)
