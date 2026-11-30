@@ -230,8 +230,10 @@ def render(state):
         catalog.setdefault(c,[n,"未归类"])
     end=dt.date.fromisoformat(state["updated"][:10])
     records=normalized_records(state,catalog)
+    import emotion
+    emotion.annotate(records,catalog,INDUSTRY)
     groups,members=profiles(records,catalog,state.get("prices",{}),state["updated"])
-    public=dict(updated=state["updated"],stocks=catalog,status=state["status"],views={},items={},
+    public=dict(updated=state["updated"],emotionDays={},stocks=catalog,status=state["status"],views={},items={},
         groups=groups,watch=list(WATCH),active=active,rankDate=state.get("rankDate"),poolBook=state.get("poolBook",{}),
         rankStatus=state.get("rankStatus","待更新"),members={a[:16]:g for a,g in members.items()})
     rank_day=state.get("rankDate","")
@@ -254,10 +256,13 @@ def render(state):
         posts=list(records[code].values())
         public_start=(end-dt.timedelta(days=119)).isoformat()
         public["items"][code]={k:dict(text=r["text"],score=r["score"],url=r["url"],published=r["published"][:19],
-            author=r["author"][:16],kind=r["kind"],context=r.get("context",""),seen=r["seen"][:19],parent=r.get("parent",""))
+            author=r["author"][:16],emotion=r["emotion"],onTarget=r["onTarget"],kind=r["kind"],context=r.get("context",""),seen=r["seen"][:19],parent=r.get("parent",""))
             for k,r in records[code].items() if r["published"][:10]>=public_start}
         bars=state["prices"].get(code,{})
         bench=state.get("industryReturns",{}).get(catalog[code][1],{})
+        mood = {field:emotion.daily_emotions(posts,field,state["updated"]) for field in ("published","seen")}
+        public["emotionDays"][code] = {field:{d:v for d,v in daily.items() if d>=public_start}
+                                      for field,daily in mood.items()}
         views = {}
         for length in [7,14,30,90]:
             start = (end-dt.timedelta(days=length-1)).isoformat()
@@ -276,6 +281,8 @@ def render(state):
                 source = [p for p in posts if start<=p[field][:10]<=str(end)]
                 ok = [d for d in state.get("captures",{}).get(code,[]) if start<=d<=str(end)]
                 associations_by_time[field]={}
+                associations_by_time[field]["emotion"] = {
+                    str(h):emotion.market_pairs(mood[field],bars,bench,start,str(end),h,correlation) for h in (1,5)}
                 for kind in ["stance","authors","attention"]:
                     associations_by_time[field][kind]={str(h):associations(source,bars,field,h,str(end),kind,ok,bench)
                                                        for h in [1,5]}

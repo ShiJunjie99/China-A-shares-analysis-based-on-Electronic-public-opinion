@@ -66,7 +66,7 @@ dialog{width:min(570px,94vw);max-height:80vh;overflow:auto;border:1px solid #626
 @media(max-width:1050px){main{padding:12px}.navin{padding:0 14px;gap:24px}.desk{grid-template-columns:245px minmax(0,1fr)}.watchhead,.quoteRow{grid-template-columns:1fr 48px 58px;padding-left:9px;padding-right:9px}.quoteRow canvas{width:46px}.metric{padding:8px}.lower{grid-template-columns:minmax(0,1.7fr) minmax(230px,1fr)}.metrics .note{line-height:1.25;display:block}.chartTitle .small{display:none}}
 @media(max-width:760px){main{padding:10px}.navin{min-height:48px;gap:12px;justify-content:space-between;flex-wrap:wrap}.brand{font-size:18px}.navlinks{gap:10px}.navlinks a{font-size:12px}.connection{display:none}.desk,.lower,.researchGrid{grid-template-columns:1fr}.rail{grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:8px}.rail>*,.market>*{min-width:0}.watchhead,.quoteRow{grid-template-columns:1fr 58px}.watchhead span:nth-child(2),.quoteRow canvas{display:none}.sectorRow{grid-template-columns:1fr 58px;gap:3px}.sectorRow .track{display:none}.panelhead{padding:7px 9px;flex-wrap:wrap}.rail .note{font-size:10px}.quoteRow{min-height:37px}.symbol{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:2px 4px}.symbol small{font-size:10px}.symbol b{font-size:12px}#pools button{font-size:11px}.market{order:-1}.rail #rankBox[open]{max-height:200px}.seg button{padding:4px 7px}.instrument{padding:9px}.metrics{grid-template-columns:repeat(2,1fr)}.metric{border-bottom:1px solid var(--soft)}.metric:nth-child(even){border-right:0}.metric:nth-last-child(-n+2){border-bottom:0}.plot{height:200px}.top{flex-wrap:wrap}#samples .panelhead>.small{display:none}.panelhead select{max-width:100%}#compareGroup{width:125px}.lower,.researchGrid{gap:9px}.topic{padding:6px 0}}
 @media(max-width:420px){.rail{grid-template-columns:1fr}.rail #sectorTape{display:flex;justify-content:space-between;gap:6px}.sectorRow{display:flex;flex-direction:column;align-items:start;font-size:12px;border:0;padding:6px 0}.rail #rankBox{font-size:11px}.quoteRow,.watchhead{grid-template-columns:1fr 50px 60px}.quoteRow canvas,.watchhead span:nth-child(2){display:block}.symbol{gap:6px}.navlinks{gap:8px}.navlinks a{font-size:11px}.legend{gap:3px 7px}}
-#crosshair{pointer-events:none;position:absolute;top:16px;bottom:24px;border-left:1px dotted #cbd0ca}
+#scoreGuide{margin:2px 14px 0;font-size:12px}.chartopts{display:flex;gap:4px;flex-wrap:wrap}.chart .panelhead{flex-wrap:wrap}.chart .plot{height:240px}.chart .legend{min-height:24px}#weekendFilter{display:block;margin:4px 0}#weekendFilter[hidden]{display:none} #crosshair{pointer-events:none;position:absolute;top:16px;bottom:24px;border-left:1px dotted #cbd0ca}
 </style>
 </head>
 <body>
@@ -95,19 +95,19 @@ dialog{width:min(570px,94vw);max-height:80vh;overflow:auto;border:1px solid #626
     <div class="instrument"><div><h1 id="instrumentName"></h1><p class="sub" id="stamp"></p></div><select id="stock" aria-label="选择研究标的"></select></div>
     <div class="metrics" id="metrics"></div>
    </section>
-   <article class="chart"><div class="panelhead"><div class="chartTitle"><h2>讨论热度与行情</h2></div><div class="seg" id="ranges" aria-label="观察区间"></div><select id="chartMode" aria-label="图表指标"><option value="volume">讨论量 / 涨跌幅</option><option value="sentiment">看多 / 看空发言</option></select></div>
-    <div class="legend" id="legend"></div><div class="plot"><i id="crosshair" hidden aria-hidden="true"></i><canvas id="plot" role="img" aria-label="观察期内按自然日统计的讨论量与实际行情"></canvas></div><p id="hover" aria-live="off"></p><p id="chartfoot"></p><details><summary>每日样本与行情数据</summary><div id="table" class="scroll"></div></details>
+   <article class="chart"><div class="panelhead"><div class="chartTitle"><h2 id="chartTitle">情绪与实际走势</h2></div><div class="seg" id="ranges" aria-label="观察区间"></div><div class="chartopts"><select id="basis" aria-label="时间口径"><option value="seen">当日实采</option><option value="published">发帖日回看</option></select> <select id="chartMode" aria-label="图表指标"><option value="emotion">情绪指数 / 走势</option><option value="volume">讨论量 / 涨跌幅</option><option value="sentiment">看多 / 看空发言</option></select></div></div>
+    <div class="legend" id="legend"></div><p id="scoreGuide" class="small">情绪分介于 −100 和 +100。正分表示乐观作者更多，负分表示担忧作者更多。</p><div class="plot"><i id="crosshair" hidden aria-hidden="true"></i><canvas id="plot" role="img" aria-label="个股情绪指数与实际走势，逐日数值见下方表格"></canvas></div><p id="hover" aria-live="off"></p><p id="chartfoot"></p><details><summary>查看逐日分数、人数和行情</summary><div id="table" class="scroll"></div></details>
    </article>
   </div>
  </div>
  <div class="lower">
-<article id="compare"><div class="panelhead"><h2>同池个股对照</h2><select id="compareGroup" aria-label="按发言者群体对比"><option value="">全部发言者</option></select></div><div class="scroll"><table><thead><tr><th>个股</th><th>行业</th><th id="cmpUnit">讨论量</th><th id="cmpDirection">看多 / 看空</th><th>最新日涨跌</th><th>随后走势 ρ</th></tr></thead><tbody id="compareRows"></tbody></table></div></article>
+<article id="compare"><div class="panelhead"><h2>同池个股对照</h2><select id="compareGroup" aria-label="按发言者群体对比"><option value="">全部发言者</option></select></div><div class="scroll"><table><thead><tr><th>个股</th><th>行业</th><th id="cmpEmotion">当日情绪</th><th id="cmpUnit">讨论量</th><th id="cmpDirection">看多 / 看空</th><th>最新日涨跌</th><th>随后走势 ρ</th></tr></thead><tbody id="compareRows"></tbody></table></div></article>
 <article><div class="panelhead"><h2>讨论焦点</h2><span class="small">命中发言</span></div><div id="topics"></div><div class="foot">按原文关键词归类，一条发言可涉及多个话题。</div></article></div>
-<div class="researchGrid" id="association"><article class="assoc"><div class="top"><h2>相关性观测</h2><div><select id="signal" aria-label="舆情指标"><option value="attention">讨论量</option><option value="authors">作者净看多率</option><option value="stance">发言净看多率</option></select> <select id="basis" aria-label="信号时间"><option value="seen">首次采样日</option><option value="published">发帖日回看</option></select> <select id="horizon" aria-label="收益窗口"><option value="1">1 个交易日</option><option value="5">5 个交易日</option></select></div></div><div class="pair" id="pair"></div><p class="foot" id="interpret"></p><details class="proof"><summary>查看未来收益配对明细</summary><div id="evidence"></div></details></article>
+<div class="researchGrid" id="association"><article class="assoc"><div class="top"><h2>指标与随后走势</h2><div><select id="signal" aria-label="舆情指标"><option value="emotion">情绪指数</option><option value="attention">讨论量</option><option value="authors">作者净看多率</option><option value="stance">发言净看多率</option></select> <span class="small" id="basisLabel"></span> <select id="horizon" aria-label="收益窗口"><option value="1">1 个交易日</option><option value="5">5 个交易日</option></select></div></div><div class="pair" id="pair"></div><p class="foot" id="interpret"></p><details class="proof"><summary>查看未来收益配对明细</summary><label id="weekendFilter" class="small"><input type="checkbox" id="weekendOnly"> 仅列周末信号</label><div id="evidence" class="scroll"></div></details></article>
 <article class="authors"><h2>发言者群体与转向</h2><p class="small" id="groupNote"></p><div id="profiles"></div><details><summary>观察转向后的实际走势</summary><div id="turns"></div></details></article></div>
-<article id="samples"><div class="panelhead"><div><h2>讨论样本</h2><p class="small">按发布时间排列 · 点击发言者查看此前的样本与讨论上下文</p></div><div><select id="kind" aria-label="筛选发言类型"><option value="all">全部类型</option><option>主题帖</option><option>评论</option><option>回复</option></select> <select id="filter" aria-label="筛选原帖立场"><option value="all">全部立场</option><option value="1">看多</option><option value="-1">看空</option><option value="0">方向不明</option></select></div></div><div id="posts"></div><button class="linkbtn" id="more" hidden>展开更多</button></article>
+<article id="samples"><div class="panelhead"><div><h2>讨论样本</h2><p class="small">按发布时间排列 · 点击发言者查看此前的样本与讨论上下文</p></div><div><select id="kind" aria-label="筛选发言类型"><option value="all">全部类型</option><option>主题帖</option><option>评论</option><option>回复</option></select> <select id="emotionFilter" aria-label="筛选情绪"><option value="all">全部情绪</option><option value="1">乐观</option><option value="-1">担忧</option><option value="0">平静</option></select> <select id="filter" aria-label="筛选原帖立场"><option value="all">全部立场</option><option value="1">看多</option><option value="-1">看空</option><option value="0">方向不明</option></select></div></div><div id="sampleFocus" class="foot" hidden><span></span> <button class="linkbtn" id="clearDay">查看整个区间</button></div><div id="posts"></div><button class="linkbtn" id="more" hidden>展开更多</button></article>
 <dialog id="authorDialog"><div class="top"><h2>发言者的历史讨论</h2><button type="button" class="linkbtn" onclick="this.closest('dialog').close()">关闭</button></div><p class="small" id="authorInfo"></p><div id="authorHistory"></div></dialog>
-<details id="method"><summary>数据来源与统计口径</summary><p id="status"></p><p>同花顺个股社区热门主题帖与选取讨论串的评论、回复。按股票、讨论串及发言 ID 去重。群体内人数按作者去重。采样量取决于热门排序与翻页深度。立场使用中文规则标注，问句、方向冲突、涉及其他股票的歧义文本记为方向不明；净看多率为（看多发言 − 看空发言）÷ 有明确方向的发言数。昵称不参与作者识别。</p><p>相关性在单只股票内计算。将同一收盘基准对应的帖子合并，得到该组的讨论帖数或净看多率，再与截至该收盘或随后 1 / 5 个有效行情日的累计涨跌幅计算 Spearman 秩相关。周末并入下一次开市前的同一组。计算净看多率时跳过方向全部不明的组。讨论量在首次采样口径下包括成功采样且新增为零的日子。缺少后续行情或有效配对时跳过；至少 10 组且两列都有变化才显示系数。五日窗口可重叠，相关性仅描述样本关系。</p><p>前瞻观察使用首次采样日；发帖日回看使用今天仍能看到的热门帖子，受热门筛选和事后可见性影响。日线及成交量取自 <a href="https://github.com/chenditc/investment_data/releases" target="_blank" rel="noopener">investment_data 校验归档</a>。作者净看多率按每位作者在该组最后一条方向明确的发言计一票。行业榜按有成交且已映射的成分股等权平均涨跌幅排序。行业成分采用 <a href="https://github.com/chaizhuoyuan/sw-classify/tree/4f04529a1baca2d0a23d448fc3f69a905d4e2088" target="_blank" rel="noopener">2026 年 3 月申万分类快照</a>。个股榜包含归档中当日有成交和有效涨跌幅的沪深北 A 股。上榜股从入榜日起保留至随后第 5 个交易日。</p><p>群体通过近 30 天可见发言的主题占比、行业分布、活跃天数及大涨后发言比例进行 K-means 聚类。至少有两天发言才参与。聚类描述本次快照，群体标签不会回填为历史预测信号。转向只比较同一作者对同一股票在不同日期最后两次可判方向的发言。图表保留自然日上的真实样本，周末之间的行情虚线仅连接实际交易日。</p></details>
+<details id="method"><summary>数据来源与统计口径</summary><p id="status"></p><p>情绪指数 = 100 ×（乐观人数 − 担忧人数）÷ 当天可归属本股的可识别作者数。每人取当天最后一次可判读的表达，分母含平静和未判读作者。至少 3 人表达可判读的情绪才出分。当前值减去此前 30 个自然日的有效日中位数可观察情绪变化，至少要有 5 个有效日。转向比较同一作者近 30 天内的前次可判读表达。</p><p>当日实采仅纳入当天发出、当天已采到的发言，发帖日回看含后来补采的历史。周末按自然日出分；同一收盘基准至下个交易日之间有多个有效分数时，用最近的一天配对一次。走势从窗口内首个有效收盘的 100 点起，按日涨跌幅复利计算。</p><p>同花顺个股社区热门主题帖与选取讨论串的评论、回复。按股票、讨论串及发言 ID 去重。群体内人数按作者去重。采样量取决于热门排序与翻页深度。立场使用中文规则标注，问句、方向冲突、涉及其他股票的歧义文本记为方向不明；净看多率为（看多发言 − 看空发言）÷ 有明确方向的发言数。昵称不参与作者识别。</p><p>相关性在单只股票内计算。将同一收盘基准对应的帖子合并，得到该组的讨论帖数或净看多率，再与截至该收盘或随后 1 / 5 个有效行情日的累计涨跌幅计算 Spearman 秩相关。周末并入下一次开市前的同一组。计算净看多率时跳过方向全部不明的组。讨论量在首次采样口径下包括成功采样且新增为零的日子。缺少后续行情或有效配对时跳过；至少 10 组且两列都有变化才显示系数。五日窗口可重叠，相关性仅描述样本关系。</p><p>前瞻观察使用首次采样日；发帖日回看使用今天仍能看到的热门帖子，受热门筛选和事后可见性影响。日线及成交量取自 <a href="https://github.com/chenditc/investment_data/releases" target="_blank" rel="noopener">investment_data 校验归档</a>。作者净看多率按每位作者在该组最后一条方向明确的发言计一票。行业榜按有成交且已映射的成分股等权平均涨跌幅排序。行业成分采用 <a href="https://github.com/chaizhuoyuan/sw-classify/tree/4f04529a1baca2d0a23d448fc3f69a905d4e2088" target="_blank" rel="noopener">2026 年 3 月申万分类快照</a>。个股榜包含归档中当日有成交和有效涨跌幅的沪深北 A 股。上榜股从入榜日起保留至随后第 5 个交易日。</p><p>群体通过近 30 天可见发言的主题占比、行业分布、活跃天数及大涨后发言比例进行 K-means 聚类。至少有两天发言才参与。聚类描述本次快照，群体标签不会回填为历史预测信号。转向只比较同一作者对同一股票在不同日期最后两次可判方向的发言。图表保留自然日上的真实样本，周末之间的行情虚线仅连接实际交易日。</p></details>
 <footer><span>大A轻轻松松 · 同花顺社区研究</span><span>时间均为北京时间</span></footer></main>
 <script id="research-data" type="application/json">/*__DATA__*/</script>
 <script>
@@ -115,10 +115,22 @@ const db=JSON.parse(document.querySelector('#research-data').textContent);
 const el=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let range=14, pageSize=12, pool='watch';
-let code=db.watch[0];
+let code=db.watch[0], sampleDay=null;
 const num=n=>n==null?'—':n.toLocaleString('zh-CN');
 const percent=n=>n==null?'—':(n>0?'+':'')+n.toFixed(1)+'%';
 const view=()=>db.views[code][range];
+const points=n=>n==null?'—':(n>0?'+':'')+n.toFixed(1);
+const basis=()=>el('basis').value;
+const emotions=(c=code)=>db.emotionDays[c][basis()];
+const readable=m=>m?m.up+m.down+m.calm:0;
+function priceTrend(days){
+ let level=null;
+ return days.map(day=>{
+  if(day[4]==null)return null;
+  level=level==null?100:level*(1+day[4]);
+  return level;
+ });
+}
 const direction=n=>n>0?'up':n<0?'down':'';
 const metric=(name,value,note,tone='')=>'<div class="metric"><div class="mlabel">'+name+'</div><div class="num '+tone+'">'+value+'</div><div class="note">'+note+'</div></div>';
 for(const n of [7,14,30,90]){
@@ -132,7 +144,13 @@ function renderChart(){
  canvas.width=w*scale;canvas.height=h*scale;
  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
  const left=32,right=45,top=16,bottom=h-24,pw=w-left-right,ph=bottom-top;
- const days=view().daily,volume=el('chartMode').value==='volume';
+ const days=view().daily,mode=el('chartMode').value,volume=mode==='volume',mood=mode==='emotion';
+ const dailyMood=emotions(),trend=priceTrend(days);
+ const moodLimit=Math.max(10,...days.map(d=>Math.ceil(Math.abs(dailyMood[d[0]]?.index||0)/10)*10));
+ const trendLimit=Math.max(1,...trend.filter(n=>n!=null).map(n=>Math.ceil(Math.abs(n-100))));
+ el('scoreGuide').hidden=!mood;
+ el('chartTitle').textContent=mood?'情绪与实际走势':volume?'讨论热度与行情':'看多与看空发言';
+ canvas.setAttribute('aria-label',el('chartTitle').textContent+'，逐日数值见下方表格');
  const max=Math.max(1,...days.map(d=>volume?d[1]:Math.max(d[2],d[3])));
  const axis=Math.max(4,Math.ceil(max/4)*4),lim=Math.max(1,...days.map(d=>Math.abs(d[4]||0)*100));
  const dx=pw/days.length,x=i=>left+(i+.5)*dx,y=v=>bottom-v/axis*ph,yp=v=>top+ph/2-v*100/lim*ph/2;
@@ -140,7 +158,8 @@ function renderChart(){
  days.forEach((d,i)=>{if(weekend(d[0])){ctx.fillStyle='#2b2b2a';ctx.fillRect(left+i*dx,top,dx,ph)}});
  for(const frac of [0,.25,.5,.75,1]){
   const yy=y(axis*frac);ctx.strokeStyle='#353b3e';ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(w-right,yy);ctx.stroke();
-  ctx.fillStyle='#b4c1c2';ctx.textAlign='right';ctx.fillText(String(Math.round(axis*frac)),left-5,yy);
+  ctx.fillStyle='#b4c1c2';ctx.textAlign='right';ctx.fillText(String(mood?Math.round((2*frac-1)*moodLimit):Math.round(axis*frac)),left-5,yy);
+  if(mood){ctx.fillStyle='#eab368';ctx.textAlign='left';ctx.fillText((100+(2*frac-1)*trendLimit).toFixed(1),w-right+4,yy)}
   if(volume){ctx.fillStyle='#eab368';ctx.textAlign='left';ctx.fillText(((2*frac-1)*lim).toFixed(1)+'%',w-right+4,yy)}
  }
  const bw=Math.max(1,Math.min(28,dx*.54));
@@ -148,7 +167,7 @@ function renderChart(){
   if(volume){
    ctx.fillStyle='#406773';ctx.fillRect(x(i)-bw/2,y(d[1]),bw,bottom-y(d[1]));
    ctx.fillStyle='#649aa8';ctx.fillRect(x(i)-bw/2,y(d[5]),bw,bottom-y(d[5]));
-  }else{
+  }else if(!mood){
    for(const [k,offset,color] of [[2,-bw/2,'#ff8083'],[3,0,'#6cd1ac']]){
     ctx.fillStyle=color;ctx.fillRect(x(i)+offset,y(d[k]),bw/2,bottom-y(d[k]))
    }
@@ -157,6 +176,25 @@ function renderChart(){
  function segment(x1,y1,x2,y2,color,dashed){
   ctx.strokeStyle=color;ctx.lineWidth=1.8;ctx.setLineDash(dashed?[4,4]:[]);
   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
+ }
+ if(mood){
+  const yMood=v=>top+ph/2-v/moodLimit*ph/2;
+  const yTrend=v=>top+ph/2-(v-100)/trendLimit*ph/2;
+  function dot(i,yy,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x(i),yy,3,0,2*Math.PI);ctx.fill()}
+  let lastBar=-1;
+  days.forEach((d,i)=>{
+   const value=dailyMood[d[0]]?.index,prev=i?dailyMood[days[i-1][0]]?.index:null;
+   if(value!=null){
+    if(prev!=null)segment(x(i-1),yMood(prev),x(i),yMood(value),'#91d4e3',false);
+    dot(i,yMood(value),'#91d4e3');
+   }
+   if(trend[i]==null)return;
+   if(lastBar>=0){
+    const gap=days.slice(lastBar+1,i);
+    if(gap.every(row=>weekend(row[0])))segment(x(lastBar),yTrend(trend[lastBar]),x(i),yTrend(trend[i]),'#ffc063',gap.length>0);
+   }
+   dot(i,yTrend(trend[i]),'#ffc063');lastBar=i;
+  });
  }
  if(volume){
   let previous=-1;
@@ -173,13 +211,19 @@ function renderChart(){
  ctx.fillStyle='#a6b0b0';ctx.textAlign='center';
  const ticks=Math.min(w<400?5:8,days.length);
  for(let i=0;i<ticks;i++){const k=Math.round(i*(days.length-1)/(ticks-1));ctx.fillText(days[k][0].slice(5),x(k),bottom+13)}
- el('legend').innerHTML=(volume?'<span><i class="key" style="background:#649aa8"></i>主题帖</span><span><i class="key" style="background:#406773"></i>评论及回复</span><span><i class="key" style="background:#91d4e3"></i>总发言量</span><span><i class="key" style="background:#ffc063"></i>日涨跌幅 · 右轴</span>':'<span><i class="key" style="background:#ff8083"></i>看多</span><span><i class="key" style="background:#6cd1ac"></i>看空</span>')+'<span><i class="key" style="background:#514e46"></i>周末</span>';
+ el('legend').innerHTML=(mood?'<span><i class="key" style="background:#91d4e3"></i>情绪指数 · 左轴（分）</span><span><i class="key" style="background:#ffc063"></i>实际走势 · 右轴（首个收盘 = 100）</span>':volume?'<span><i class="key" style="background:#649aa8"></i>主题帖</span><span><i class="key" style="background:#406773"></i>评论及回复</span><span><i class="key" style="background:#91d4e3"></i>总发言量</span><span><i class="key" style="background:#ffc063"></i>日涨跌幅 · 右轴</span>':'<span><i class="key" style="background:#ff8083"></i>看多</span><span><i class="key" style="background:#6cd1ac"></i>看空</span>')+'<span><i class="key" style="background:#514e46"></i>周末</span>';
  const crosshair=el('crosshair');
  crosshair.hidden=true;
  canvas.onpointerleave=()=>{crosshair.hidden=true};
  canvas.onpointermove=canvas.onpointerdown=e=>{
   const pos=e.clientX-canvas.getBoundingClientRect().left;const i=Math.max(0,Math.min(days.length-1,Math.floor((pos-left)/dx)));const d=days[i];
   crosshair.style.left=x(i)+'px';crosshair.hidden=false;
+  if(mood){
+   const m=dailyMood[d[0]];
+   el('hover').textContent=d[0]+' · 情绪 '+(m?.index==null?'样本不足':points(m.index)+' 分')+
+    ' · 可判读 '+readable(m)+' / '+(m?.authors||0)+' 人 · 走势 '+(trend[i]?.toFixed(2)||'—')+' · '+marketText(d);
+   return;
+  }
   el('hover').textContent=d[0]+(d[8]?' · 主题帖 '+d[5]+' / 评论 '+d[6]+' / 回复 '+d[7]:' · 无讨论样本，覆盖未知')+' · '+marketText(d);
  };
 }
@@ -187,20 +231,28 @@ function weekend(date){return [0,6].includes(new Date(date+'T12:00:00Z').getUTCD
 function marketText(day){return day[4]===null?(weekend(day[0])?'周末休市':'无行情'):'日涨跌 '+percent(day[4]*100)}
 function analysis(){
  const group=el('compareGroup').value;el('cmpUnit').textContent=group?'群体人数':'讨论量';el('cmpDirection').textContent=group?'看多 / 看空人数':'看多 / 看空发言';
- const mode=el('basis').value,h=el('horizon').value,a=view().assoc[mode][el('signal').value][h];
+ const mode=basis(),h=el('horizon').value,signal=el('signal').value,a=view().assoc[mode][signal][h];
+ el('basisLabel').textContent=el('basis').selectedOptions[0].text;
+ el('cmpEmotion').textContent=group?'全股情绪':'当日情绪';
  el('compareRows').innerHTML=poolCodes().map(c=>{const [name,sector]=db.stocks[c];
   const v=db.views[c][range],d=v.daily,m=d.filter(r=>r[4]!=null).at(-1),r=v.assoc[mode][el('signal').value][h].forward;
   const total=k=>d.reduce((s,row)=>s+row[k],0);
   const g=v.profiles.find(x=>x.key===group);
   const count=group?(g?.authors||0):total(1),bulls=group?(g?.bull||0):total(2),bears=group?(g?.bear||0):total(3);
   const coefficient=group?'—':(r[1]===null?'—':r[1].toFixed(2))+' <small>('+r[0]+'组)</small>';
-  return '<tr class="'+(c===code?'selected':'')+'"><td><button class="linkbtn" data-stock="'+c+'">'+esc(name)+'</button></td><td>'+esc(sector)+'</td><td>'+count+'</td><td>'+bulls+' / '+bears+'</td><td class="'+direction(m?.[4])+'">'+percent(m?m[4]*100:null)+'</td><td>'+coefficient+'</td></tr>';
+  return '<tr class="'+(c===code?'selected':'')+'"><td><button class="linkbtn" data-stock="'+c+'">'+esc(name)+'</button></td><td>'+esc(sector)+'</td><td>'+points(emotions(c)[db.updated.slice(0,10)]?.index)+'</td><td>'+count+'</td><td>'+bulls+' / '+bears+'</td><td class="'+direction(m?.[4])+'">'+percent(m?m[4]*100:null)+'</td><td>'+coefficient+'</td></tr>';
  }).join('');
  el('pair').innerHTML=[['prior','截至基准收盘的走势'],['forward','随后走势']].map(([k,label])=>{
   const [n,r]=a[k];return '<div><span>'+((mode==='published'&&k==='prior')?'截至基准收盘的走势':label)+'</span><strong>'+ (r==null?'—':r.toFixed(2)) +'</strong><span class="note">ρ · '+n+' 组有效配对</span></div>'
  }).join('');
- el('evidence').innerHTML=a.pairs.length?'<table><thead><tr><th>基准收盘</th><th>截至收盘</th><th>舆情指标</th><th>区间涨跌</th><th>相对行业</th></tr></thead><tbody>'+a.pairs.map(([d,end,x,y,z])=>'<tr><td>'+d.slice(5)+'</td><td>'+end.slice(5)+'</td><td>'+(el('signal').value==='attention'?x+' 帖':percent(x*100))+'</td><td>'+percent(y)+'</td><td>'+percent(z)+'</td></tr>').join('')+'</tbody></table>':'<p>当前窗口还没有已实现的未来收益配对。可切换到「发帖日回看」查阅历史样本。</p>';
- el('interpret').textContent=(mode==='seen'?'按首次采样日形成信号。':'按发帖日回看已入选的热门帖，存在事后筛选偏差。')+' 随后相对行业收益 ρ '+(a.relative[1]===null?'—':a.relative[1].toFixed(2))+'（'+a.relative[0]+' 组）。ρ 为秩相关系数；至少 10 组且两列有变化才展示。';
+ const showMood=signal==='emotion';
+ el('weekendFilter').hidden=!showMood;
+ const pairs=a.pairs.filter(row=>!showMood||!el('weekendOnly').checked||weekend(row[5]));
+ const fmt=x=>showMood?points(x)+' 分':signal==='attention'?x+' 条':percent(x*100);
+ el('evidence').innerHTML=pairs.length?'<table><thead><tr>'+(showMood?'<th>信号日</th>':'')+'<th>基准收盘</th><th>随后收盘</th><th>指标</th><th>实际涨跌</th><th>相对行业</th></tr></thead><tbody>'+pairs.map(([d,end,x,y,z,signalDay])=>'<tr>'+(showMood?'<td>'+signalDay+'</td>':'')+'<td>'+d+'</td><td>'+end+'</td><td>'+fmt(x)+'</td><td>'+percent(y)+'</td><td>'+percent(z)+'</td></tr>').join('')+'</tbody></table>':'<p>当前条件下还没有已实现的收益配对。</p>';
+ el('interpret').textContent=(mode==='seen'?(showMood?'仅用当天发出且当日已采到的发言。':'按首次采样日形成信号。'):'按发帖日回看含补采的历史，存在事后筛选偏差。')+
+  ' 随后相对行业收益 ρ '+(a.relative[1]===null?'—':a.relative[1].toFixed(2))+'（'+a.relative[0]+' 组）。至少 10 组且两列有变化才显示秩相关。';
+
 }
 function poolCodes(){
  if(pool==='watch')return db.watch;
@@ -268,13 +320,19 @@ function pools(){
 }
 function sample(){
  const items=db.items[code],stance=el('filter').value,kind=el('kind').value;
- const ids=view().sample.filter(id=>{const r=items[id];return (stance==='all'||String(r.score)===stance)&&(kind==='all'||r.kind===kind)});
+ const focus=el('sampleFocus');
+ focus.hidden=!sampleDay;
+ if(sampleDay)focus.querySelector('span').textContent=sampleDay+' · 可归属本股的作者原文，同一人可有多条发言';
+ const ids=view().sample.filter(id=>{const r=items[id];
+  if(sampleDay && (!r.onTarget||!r.author||r.published.slice(0,10)!==sampleDay||(basis()==='seen'&&r.seen.slice(0,10)!==sampleDay)))return false;
+  return (stance==='all'||String(r.score)===stance)&&(el('emotionFilter').value==='all'||String(r.emotion)===el('emotionFilter').value)&&(kind==='all'||r.kind===kind)});
  el('posts').innerHTML=ids.slice(0,pageSize).map(id=>{
   const r=items[id],text=r.score===1?'看多':r.score===-1?'看空':'方向不明';
+  const affect=!r.onTarget?'标的不明确':r.emotion==null?'情绪未判读':({'1':'乐观','-1':'担忧','0':'平静'})[r.emotion];
   const link=r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">原讨论 ↗</a>':'';
   const context=r.context?'<blockquote>讨论上下文 · '+esc(r.context)+'</blockquote>':'';
   const author=r.author?'<button class="linkbtn" data-author-row="'+esc(id)+'">发言者 '+esc(r.author.slice(0,6))+' ↗</button>':'';
-  return '<div class="post"><div class="flex"><div class="tags"><span class="chip">'+esc(r.kind)+'</span><span class="chip '+(r.score===1?'bull':r.score===-1?'bear':'')+'">'+text+'</span><span class="small">'+esc(r.published.slice(5,16).replace('T',' '))+'</span>'+author+'</div>'+link+'</div>'+context+'<p>'+esc(r.text)+'</p></div>';
+  return '<div class="post"><div class="flex"><div class="tags"><span class="chip">'+esc(r.kind)+'</span><span class="chip '+(r.score===1?'bull':r.score===-1?'bear':'')+'">'+text+'</span><span class="chip">'+affect+'</span><span class="small">'+esc(r.published.slice(5,16).replace('T',' '))+'</span>'+author+'</div>'+link+'</div>'+context+'<p>'+esc(r.text)+'</p></div>';
  }).join('')||'<p class="empty">当前筛选没有可展示的发言。</p>';
  el('more').hidden=pageSize>=ids.length;el('more').textContent='继续查看 · 余 '+(ids.length-pageSize)+' 条';
 }
@@ -302,42 +360,62 @@ function showAuthor(id){
  el('authorHistory').innerHTML=history||'<p class="empty">这是目前样本中该作者最早的发言。</p>';
  el('authorDialog').showModal();
 }
+function chartNotes(){
+ const daily=view().daily,mood=el('chartMode').value==='emotion';
+ el('hover').textContent='指向或点选日期查看'+(mood?'情绪分、有效人数和实际走势。':'发言量和日涨跌幅。');
+ const windows=daily.filter(d=>weekend(d[0])).slice(-2);
+ let note=mood?(basis()==='seen'?'当日实采':'发帖日回看，含后来补采的发言')+' · 可出分 '+daily.filter(d=>emotions()[d[0]]?.index!=null).length+'/'+range+' 天 · 至少 3 位可判读作者才出分。':'观察区间 '+daily[0][0]+' 至 '+daily.at(-1)[0]+'。';
+ if(windows.length)note+=' 最近周末评论及回复 '+windows.map(d=>d[0].slice(5)+' '+(d[8]?d[6]+d[7]+' 条':'暂无样本')).join(' / ');
+ el('chartfoot').textContent=note;
+}
 function draw(){
+ sampleDay=null;
  pools();const v=view(),status=db.status[code]||{feed:'尚无样本',market:'待更新'},daily=v.daily;
- el('hover').textContent='指向日期查看主题帖、评论、回复及实际涨跌。';
- const sums=[1,2,3].map(k=>daily.reduce((a,d)=>a+d[k],0));
- const [total,bull,bear]=sums,tagged=bull+bear;
  const newest=daily.filter(d=>d[4]!=null).at(-1);
- const sentiment=tagged?percent((bull-bear)*100/tagged):'—';
+ const mood=emotions(),today=daily.at(-1)[0],m=mood[today],n=readable(m),trend=priceTrend(daily);
  el('instrumentName').innerHTML=esc(db.stocks[code][0])+'<span>'+esc(code)+'</span>';
  el('stamp').textContent=db.stocks[code][1]+'　/　采样 '+db.updated.slice(0,16).replace('T',' ');
  const track=db.tracking[code];
  if(track)el('stamp').textContent+=' · '+track.day+' '+track.reasons.join('、')+(track.age?' · 续跟第 '+track.age+' 个交易日':'');
  for(const b of el('ranges').children){b.classList.toggle('on',+b.dataset.range===range);b.setAttribute('aria-pressed',String(+b.dataset.range===range))}
- el('metrics').innerHTML=metric('讨论样本',num(total),'含 '+daily.reduce((n,d)=>n+d[6]+d[7],0)+' 条评论及回复')+metric('独立发言者',num(v.users),'期间首次观察 '+v.newUsers+' 位')+metric('净看多率',sentiment,'看多 '+bull+' 条 / 看空 '+bear+' 条',direction(bull-bear))+metric('最近收盘涨跌幅',newest?percent(newest[4]*100):'—',newest?newest[0]+' · 个股日线':'区间内暂无行情',direction(newest?.[4]));
+ el('metrics').innerHTML=metric('个股情绪指数',points(m?.index),today.slice(5)+' · '+(m?.index==null?'可判读少于 3 人':m.delta==null?'历史基准积累中':'较近 30 日中位 '+points(m.delta)+' 分'),direction(m?.index))+
+  metric('乐观 / 担忧人数',(m?.up||0)+' / '+(m?.down||0),'可判读 '+n+' / 可归属 '+(m?.authors||0)+' 人')+
+  metric('同一作者转暖 / 转冷',(m?.shifts[1]||0)+' / '+(m?.shifts[2]||0),'近 30 天可比较 '+(m?.shifts[0]||0)+' 人')+
+  metric('最近收盘涨跌幅',newest?percent(newest[4]*100):'—',newest?newest[0]+' · 个股日线':'区间内暂无行情',direction(newest?.[4]));
  const topics=Object.entries(v.topics).sort((a,b)=>b[1]-a[1]);
  const max=Math.max(1,...topics.map(x=>x[1]));
  el('topics').innerHTML=topics.map(([name,n])=>'<div class="topic"><header><span>'+name+'</span><b>'+n+' 条</b></header><div class="track"><i style="width:'+Math.round(n*100/max)+'%"></i></div></div>').join('');
  el('groupNote').textContent='近 30 天 K-means 聚类 · 本股样本作者可分群 '+v.classified+' / '+v.users+' 人';
  el('profiles').innerHTML=v.profiles.map(g=>'<div class="profile"><div class="flex"><b>'+esc(g.name)+'</b><span>'+g.authors+' 人</span></div><small>看多 '+g.bull+' 人 · 看空 '+g.bear+' 人 · 跨日可比 '+g.paired+' 人</small><span>转看多 '+g.up+' 人　转看空 '+g.down+' 人</span><small>群体平均活跃 '+g.days+' 天 · '+esc(g.sector)+'行业占比 '+g.share+'% · 大涨后发言 '+g.rally+'%</small></div>').join('')||'<p class="empty">当前标的的作者跨日历史不足；达到两个发言日后参与聚类。</p>';
- el('table').innerHTML='<table><thead><tr><th>日期</th><th>发言</th><th>评论 / 回复</th><th>看多</th><th>看空</th><th>涨跌幅</th></tr></thead><tbody>'+daily.map(d=>'<tr>'+[d[0],d[8]?d[1]:'—',d[8]?d[6]+' / '+d[7]:'—',d[8]?d[2]:'—',d[8]?d[3]:'—',marketText(d)].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
- el('chartfoot').textContent='观察区间 '+daily[0][0]+' 至 '+daily.at(-1)[0]+' · '+(total-tagged)+' 条讨论方向不明';
+ el('table').innerHTML='<table><thead><tr><th>自然日</th><th>情绪分</th><th>乐观 / 担忧 / 平静</th><th>可判读 / 可归属人数</th><th>走势（基准 100）</th><th>日涨跌</th><th>发言</th><th>评论 / 回复</th><th>看多 / 看空</th></tr></thead><tbody>'+daily.map((d,i)=>{
+  const m=mood[d[0]];
+  const dateCell=m?'<button class="linkbtn" data-emotion-day="'+d[0]+'" aria-label="查看 '+d[0]+' 情绪样本">'+d[0]+'</button>':d[0];
+  return '<tr>'+[dateCell,points(m?.index),m?[m.up,m.down,m.calm].join(' / '):'—',m?readable(m)+' / '+m.authors:'—',trend[i]?.toFixed(2)||'—',marketText(d),d[8]?d[1]:'—',d[8]?d[6]+' / '+d[7]:'—',d[8]?d[2]+' / '+d[3]:'—'].map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+ }).reverse().join('')+'</tbody></table>';
+ chartNotes();
  const turns=db.turns[code].filter(t=>t[0]>=daily[0][0]);
  el('turns').innerHTML=turns.map(([day,name,up,down,out])=>'<div class="profile"><b>'+esc(day)+' · '+esc(name)+'</b><p>转多 '+up+' 人 / 转空 '+down+' 人</p>'+[1,5].map(h=>h+' 日实际 / 相对行业：'+(out[h]?percent(out[h][0])+' / '+percent(out[h][1]):'待后续收盘')).join('<br>')+'</div>').join('')||'<p class="empty">尚无满足条件的前瞻转向记录。按前一天已观察到的画像分组，仅记录当日新发言与此前已知立场相反的作者。</p>';
- const lastWeekend=daily.filter(d=>weekend(d[0])).slice(-2);
- if(lastWeekend.length)el('chartfoot').textContent+=' · 最近周末评论及回复 '+lastWeekend.map(d=>d[0].slice(5)+' '+(d[8]?(d[6]+d[7])+' 条':'暂无样本')).join(' / ');
  el('status').textContent=db.stocks[code][0]+'（'+code+'） · 讨论采集'+status.feed+' · 本轮新增 '+(status.new??'—')+' 条 · 行情更新：'+status.market+' · 最近行情日 '+(status.lastBar||'暂无')+' · 本轮讨论串 '+(status.threads??'—')+' / 评论请求失败 '+(status.errors??'—')+' · 上次成功采样 '+(status.lastFeed||'暂无').slice(0,16).replace('T',' ');
  el('sourceState').textContent=status.feed==='成功'?'同花顺采样正常':'同花顺 · '+status.feed;
  el('sourceState').parentElement.classList.toggle('warn',status.feed!=='成功');
  analysis();renderChart();sample();
 }
 el('compareRows').onclick=e=>{const c=e.target.dataset.stock;if(c){choose(c);el('summary').scrollIntoView({behavior:'smooth'})}};
+el('table').onclick=e=>{
+ const day=e.target.closest('button[data-emotion-day]')?.dataset.emotionDay;
+ if(!day)return;
+ sampleDay=day;pageSize=12;
+ for(const id of ['kind','filter','emotionFilter'])el(id).value='all';
+ sample();location.hash='samples';
+};
+el('clearDay').onclick=()=>{sampleDay=null;pageSize=12;sample()};
 el('stock').onchange=e=>{code=e.target.value;pageSize=12;draw()};
-el('chartMode').onchange=renderChart;el('basis').onchange=analysis;el('signal').onchange=analysis;el('horizon').onchange=analysis;
+el('chartMode').onchange=()=>{chartNotes();renderChart()};el('basis').onchange=draw;el('weekendOnly').onchange=analysis;el('signal').onchange=analysis;el('horizon').onchange=analysis;
 el('filter').onchange=()=>{pageSize=12;sample()};el('more').onclick=()=>{pageSize+=24;sample()};
 el('posts').onclick=e=>{if(e.target.dataset.authorRow)showAuthor(e.target.dataset.authorRow)};
 for(const [k,g] of Object.entries(db.groups))el('compareGroup').add(new Option(g.name,k));
 el('compareGroup').onchange=analysis;
+el('emotionFilter').onchange=()=>{pageSize=12;sample()};
 el('kind').onchange=()=>{pageSize=12;sample()};
 el('pools').onclick=e=>{const k=e.target.dataset.pool;if(k){const previous=pool;pool=k;const codes=poolCodes();if(codes.length){choose(codes.includes(code)?code:codes[0]);el('rankBox').open=k==='rank'}else{pool=previous}}};
 for(const id of ['rankList','stockPills']){
