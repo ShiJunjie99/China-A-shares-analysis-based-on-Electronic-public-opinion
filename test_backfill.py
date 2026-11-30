@@ -1,14 +1,48 @@
 import datetime as dt
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from backfill import merge, topic_pages
+from backfill import gather, merge, topic_pages
 from discussions import comments
 from research import TZ, collect
 from trading_calendar import closures
 
 
 class HistoryTests(unittest.TestCase):
+    def test_extend_archive_reuses_covered_days_and_keeps_later_replies(self):
+        stamp = dt.datetime(2026, 11, 30, 18, tzinfo=TZ)
+        old = {"published": "2026-11-14", "seen": "2026-11-14"}
+        previous = dict(start="2026-11-01", end="2026-11-30",
+                        stocks={"A": dict(rows={"old": old}, pages=9, threads=2, errors=0)})
+
+        def topics(code, first, last, stamp, known):
+            row = dict(published=first, seen="2026-11-30", commentCount=1, url="sample", text=code)
+            return {first: row}, 1, 0
+
+        def replies(key, *args, **kwargs):
+            return {"old": dict(old, seen="2026-11-30"),
+                    f"reply-{key}": dict(published="2026-11-23", seen="2026-11-30")}, 0
+
+        with tempfile.TemporaryDirectory() as cache, patch("backfill.clock", return_value=stamp), \
+             patch("backfill.WATCH", {"A": "A"}), patch("backfill.collect") as hot, \
+             patch("backfill.topic_pages", side_effect=topics) as fetch, \
+             patch("backfill.comments", side_effect=replies), patch("backfill.time.sleep"):
+            archive = gather({}, 90, Path(cache), previous)
+        hot.assert_not_called()
+        sampled = []
+        for call in fetch.call_args_list:
+            first, last = map(dt.date.fromisoformat, call.args[1:3])
+            sampled.extend(first + dt.timedelta(days=n) for n in range((last-first).days + 1))
+        expected = [dt.date(2026, 9, 2) + dt.timedelta(days=n) for n in range(60)]
+        self.assertEqual(sorted(sampled), expected)
+        self.assertEqual((archive["start"], archive["end"]), ("2026-09-02", "2026-11-30"))
+        part = archive["stocks"]["A"]
+        self.assertEqual((part["pages"], part["threads"], part["errors"]), (15, 8, 0))
+        self.assertEqual(part["rows"]["old"], old)
+        self.assertEqual(part["rows"]["reply-2026-09-02"]["published"], "2026-11-23")
+
     def test_calendar_holidays_and_missing_prices(self):
         first,last=dt.date(2026,9,24),dt.date(2026,10,10)
         old=closures({},first,last)

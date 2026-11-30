@@ -47,7 +47,7 @@ jobs:
         if: steps.history.outputs.run == ''
         run: cp data/initial-history.json data/history.json
       - run: python -m unittest -v
-      - name: 合并近月同花顺补采记录
+      - name: 合并同花顺历史补采记录
         run: python backfill.py --apply
       - name: 生成已保存样本的看板
         if: github.event_name == 'push'
@@ -84,10 +84,10 @@ jobs:
           from pathlib import Path
           html = Path("_site/index.html").read_text()
           db = json.loads(re.search(r'<script id="research-data" type="application/json">(.*?)</script>', html, re.S)[1])
-          lines = ["| 自选股 | 近 30 天发言 | 有发言天数 | 回看可出分天数 |", "|---|---:|---:|---:|"]
+          lines = ["| 自选股 | 近 90 天发言 | 有发言天数 | 回看可出分天数 |", "|---|---:|---:|---:|"]
           details = []
           for c in db["watch"]:
-              daily = db["views"][c]["30"]["daily"]
+              daily = db["views"][c]["90"]["daily"]
               moods = db["emotionDays"][c]["published"]
               count = sum(row[1] for row in daily)
               days = sum(row[1] > 0 for row in daily)
@@ -96,7 +96,7 @@ jobs:
               details.append(f"{c} {count}/{days}/{scored}")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
               print("\n".join(lines), file=report)
-          print("::notice title=近30天发言条数 / 有样本天数 / 有效情绪天数::" + "，".join(details))
+          print("::notice title=近90天发言条数 / 有样本天数 / 有效情绪天数::" + "，".join(details))
           PYREPORT
           echo "index_sha=$(sha256sum _site/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "updated=$(cat _site/updated.txt)" >> "$GITHUB_OUTPUT"

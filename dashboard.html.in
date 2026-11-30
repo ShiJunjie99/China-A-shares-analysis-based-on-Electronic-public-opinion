@@ -116,7 +116,7 @@ const closedDays=new Set(db.closedDays);
 const marketClosed=day=>closedDays.has(day);
 const el=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let range=30, pageSize=12, pool='watch';
+let range=90, pageSize=12, pool='watch';
 let code=db.watch[0], sampleDay=null;
 const num=n=>n==null?'—':n.toLocaleString('zh-CN');
 const percent=n=>n==null?'—':(n>0?'+':'')+n.toFixed(1)+'%';
@@ -366,7 +366,13 @@ function chartNotes(){
  const daily=view().daily,mood=el('chartMode').value==='emotion';
  el('hover').textContent='指向或点选日期查看'+(mood?'情绪分、有效人数和实际走势。':'发言量和日涨跌幅。');
  const windows=daily.filter(d=>marketClosed(d[0])).slice(-2);
- let note=mood?(basis()==='seen'?'当日实采':'发帖日回看，含后来补采的发言')+' · '+num(daily.reduce((total,d)=>total+d[1],0))+' 条发言 · 有发言 '+daily.filter(d=>d[1]>0).length+'/'+range+' 天 · 可出分 '+daily.filter(d=>emotions()[d[0]]?.index!=null).length+'/'+range+' 天 · 至少 3 位可判读作者才出分。':'观察区间 '+daily[0][0]+' 至 '+daily.at(-1)[0]+'。';
+ let note='观察区间 '+daily[0][0]+' 至 '+daily.at(-1)[0]+'。';
+ if(mood){
+  const total=daily.reduce((sum,d)=>sum+d[1],0),withSamples=daily.filter(d=>d[1]>0).length;
+  const scored=daily.filter(d=>emotions()[d[0]]?.index!=null).length;
+  note='按发帖日统计（含补采） · '+num(total)+' 条发言 · 有发言 '+withSamples+'/'+range+' 天。'
+   +(basis()==='seen'?'当日实采':'发帖日回看')+'可出分 '+scored+'/'+range+' 天，至少需要 3 位可判读作者。';
+ }
  if(windows.length)note+=' 最近休市日评论及回复 '+windows.map(d=>d[0].slice(5)+' '+(d[8]?d[6]+d[7]+' 条':'暂无样本')).join(' / ');
  el('chartfoot').textContent=note;
 }

@@ -82,47 +82,81 @@ def select_threads(roots, code, name):
     return picked
 
 
-def gather(state, days, cache):
+def keep_earliest(dest, rows):
+    for key, row in rows.items():
+        if key not in dest or row["seen"] < dest[key]["seen"]:
+            dest[key] = row
+
+
+def gather(state, days, cache, previous=None):
     stamp = clock()
-    start = (stamp.date()-dt.timedelta(days=days-1)).isoformat()
-    end = stamp.date().isoformat()
-    cache = cache / (start+"_"+end)
-    cache.mkdir(parents=True,exist_ok=True)
+    end = stamp.date()
+    start = end - dt.timedelta(days=days-1)
+    folder = cache / f"{start}_{end}"
+    folder.mkdir(parents=True,exist_ok=True)
     codes = list(dict.fromkeys([*WATCH, *state.get("active",[])]))
-    def fetch_code(code):
-        saved = cache/(code+".json")
+    parts = {code:dict(rows={},pages=0,threads=0,errors=0) for code in codes}
+    tasks = []
+    for code in codes:
+        last = end
+        if previous is not None:
+            saved = previous["stocks"].get(code)
+            if saved:
+                keep_earliest(parts[code]["rows"], {k:r for k,r in saved["rows"].items()
+                              if str(start) <= r["published"][:10] <= str(end)})
+                # A completed same-day archive already covered its entire suffix.
+                if not saved["errors"] and previous["end"] == str(end) and str(start) < previous["start"]:
+                    last = dt.date.fromisoformat(previous["start"]) - dt.timedelta(days=1)
+                    parts[code].update(pages=saved["pages"],threads=saved["threads"])
+        if last == end:
+            tasks.append((code,start,end,True))
+        else:
+            first = start
+            while first <= last:
+                until = min(first+dt.timedelta(days=9),last)
+                tasks.append((code,first,until,False))
+                first = until+dt.timedelta(days=1)
+
+    def read_comments(url, params):
+        return get_retry(get,url,params)
+
+    def fetch(task):
+        code, first, last, include_hot = task
+        saved = folder / f"{code}_{first}_{last}.json"
         if saved.exists():
             part = json.loads(saved.read_text())
             if not part["errors"]:
-                return code, part
-        known=dict(state.get("posts",{}).get(code,{}))
-        hot_errors=0
-        try:
-            recent=get_retry(collect,code,stamp,110 if code in WATCH else 26)
-            for key,row in recent.items():
-                known.setdefault(key,row)
-        except (OSError,ValueError):
-            hot_errors=1
-        roots,pages,errors=topic_pages(code,start,end,stamp,known)
-        errors+=hot_errors
+                return code,part
+        known = dict(state.get("posts",{}).get(code,{}))
+        hot_errors = 0
+        if include_hot:
+            try:
+                keep_earliest(known,get_retry(collect,code,stamp,110 if code in WATCH else 26))
+            except (OSError,ValueError):
+                hot_errors = 1
+        roots,pages,errors = topic_pages(code,str(first),str(last),stamp,known)
+        name = state.get("catalog",{}).get(code,[WATCH.get(code,code)])[0]
+        threads = select_threads(roots, code, name)
         batch = dict(roots)
-        threads = select_threads(roots, code, state.get("catalog",{}).get(code,[WATCH.get(code,code)])[0])
-        def read_comments(url, params):
-            return get_retry(get,url,params)
         for key in threads:
-            records,failed=comments(key, roots[key], code, read_comments, plain, clock, label, max_pages=5 if code in WATCH else 2)
-            for identifier,r in records.items():
-                if start<=r["published"][:10]<=end:
-                    batch.setdefault(identifier,r)
-            errors+=failed
+            replies,failed = comments(key, roots[key], code, read_comments, plain, clock, label,
+                                      max_pages=5 if code in WATCH else 2)
+            # An older discussion can still have in-window replies after its block ends.
+            keep_earliest(batch,{k:r for k,r in replies.items() if str(start)<=r["published"][:10]<=str(end)})
+            errors += failed
             time.sleep(.12)
-        part=dict(rows=batch,pages=pages,threads=len(threads),errors=errors)
+        part = dict(rows=batch,pages=pages,threads=len(threads),errors=errors+hot_errors)
         atomic(saved,json.dumps(part,ensure_ascii=False,separators=(",",":")))
-        print(code,"topics",len(roots),"threads",len(threads),"records",len(batch),"errors",errors,flush=True)
+        print(code,first,last,"topics",len(roots),"threads",len(threads),"records",len(batch),"errors",part["errors"],flush=True)
         return code,part
+
     with ThreadPoolExecutor(max_workers=5) as executor:
-        parts = dict(executor.map(fetch_code,codes))
-    return dict(start=start,end=end,observed=clock().isoformat(timespec="seconds"),stocks=parts)
+        for code,part in executor.map(fetch,tasks):
+            dest = parts[code]
+            keep_earliest(dest["rows"],part["rows"])
+            for metric in ("pages","threads","errors"):
+                dest[metric] += part[metric]
+    return dict(start=str(start),end=str(end),observed=clock().isoformat(timespec="seconds"),stocks=parts)
 
 
 def write_bundle(bundle, path):
@@ -141,9 +175,7 @@ def merge(state, bundle):
     for code,part in bundle["stocks"].items():
         dest=state.setdefault("posts",{}).setdefault(code,{})
         old_size=len(dest)
-        for key,row in part["rows"].items():
-            if key not in dest or row["seen"] < dest[key]["seen"]:
-                dest[key]=row
+        keep_earliest(dest,part["rows"])
         coverage[code]=dict(added=len(dest)-old_size,pages=part["pages"],threads=part["threads"],errors=part["errors"])
     state["backfill"]=dict(start=bundle["start"],end=bundle["end"],observed=bundle["observed"],coverage=coverage)
     state.setdefault("lastDailyUpdate",state.get("updated"))
@@ -161,13 +193,18 @@ if __name__=="__main__":
     action=parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--collect",action="store_true")
     action.add_argument("--apply",action="store_true")
-    parser.add_argument("--days",type=int,choices=range(1,91),default=30)
+    parser.add_argument("--days",type=int,choices=range(1,91),default=90)
     parser.add_argument("--bundle",type=Path,default=BUNDLE)
     parser.add_argument("--cache",type=Path,default=DATA/".backfill-cache")
     args=parser.parse_args()
     source=STATE if STATE.exists() else PUBLIC_SEED
     if args.collect:
-        write_bundle(gather(json.loads(source.read_text()),args.days,args.cache),args.bundle)
+        previous = None
+        if args.bundle.exists():
+            with gzip.open(args.bundle,"rt",encoding="utf-8") as archive:
+                previous = json.load(archive)
+        bundle = gather(json.loads(source.read_text()),args.days,args.cache,previous)
+        write_bundle(bundle,args.bundle)
     with (DATA/".lock").open("w") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         state=json.loads((STATE if STATE.exists() else PUBLIC_SEED).read_text())
